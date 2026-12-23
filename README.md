@@ -37,7 +37,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `package_repo_yum_cleanup` | `false` | RedHat family. Remove the packages listed by `package-cleanup --leaves`, then clean the yum cache. |
+| `package_repo_yum_cleanup` | `false` | RedHat family. Remove the packages listed by `package-cleanup --leaves`, then delete the downloaded packages from the yum cache. |
 | `package_purge_onremove` | `true` | Debian family. Purge configuration files when removing packages. |
 
 With default variables, this role dont change anything on the system. You need to set the config variables like in the exemple in order to start configuration.

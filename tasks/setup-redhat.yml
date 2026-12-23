@@ -3,10 +3,10 @@
   ansible.builtin.dnf:
     name: "{{ [packages_common, packages_family, packages_distrib, packages_distrib_version, packages_extra] | map('default', []) | flatten }}"
     state: present
-  register: __pkg_result
+  register: __pkg_install
   retries: 12
   delay: 10
-  until: __pkg_result is success
+  until: __pkg_install is success
   when:
     - (packages_common is defined and packages_common|length>0) or
       (packages_family is defined and packages_family|length>0) or
@@ -18,10 +18,10 @@
   ansible.builtin.dnf:
     name: "{{ [packages_rm_common, packages_rm_family, packages_rm_distrib, packages_rm_distrib_version, packages_rm_extra] | map('default', []) | flatten }}"
     state: absent
-  register: __pkg_result
+  register: __pkg_remove
   retries: 12
   delay: 10
-  until: __pkg_result is success
+  until: __pkg_remove is success
   when:
     - (packages_rm_common is defined and packages_rm_common|length>0) or
       (packages_rm_family is defined and packages_rm_family|length>0) or
@@ -30,16 +30,23 @@
       (packages_rm_extra is defined and packages_rm_extra|length>0)
 
 - name: "REDHAT | Remove packages relationship"
-  ansible.builtin.shell: yum remove -y `package-cleanup --leaves`
-  with_sequence: count=3
+  # Removing a package can make others useless: 3 passes at most, stops as soon as nothing is left
+  ansible.builtin.shell: |
+    for _ in 1 2 3; do
+      leaves=$(package-cleanup --leaves -q) || exit 1
+      [ -n "$leaves" ] || exit 0
+      yum remove -y $leaves || exit 1
+    done
   changed_when: false
   when:
     - package_repo_yum_cleanup is defined
     - package_repo_yum_cleanup|bool
 
-- name: "REDHAT | Packages clean all"
-  ansible.builtin.shell: yum clean all && rm -rf /var/cache/yum
+- name: "REDHAT | Clean the downloaded packages"
+  # Not "clean all": the next run would download all the metadata again (one minute)
+  ansible.builtin.command: yum clean packages
   changed_when: false
   when:
+    - __pkg_install is changed or __pkg_remove is changed
     - package_repo_yum_cleanup is defined
     - package_repo_yum_cleanup|bool
